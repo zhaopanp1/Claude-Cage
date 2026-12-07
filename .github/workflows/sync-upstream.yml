@@ -1,0 +1,27 @@
+name: Sync upstream main
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'zhaopanp1/Claude-Cage' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fast-forward main only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          target=$(gh api repos/Lee-xeo/Claude-Cage/git/ref/heads/main --jq .object.sha)
+          echo "main=$current upstream=$target"
+          if [[ "$current" == "$target" ]]; then exit 0; fi
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" \
+            -f sha="$target" -F force=false --jq .object.sha
